@@ -200,17 +200,18 @@ const pinta=()=>{if(!capas.length)return;cx.setTransform(S,0,0,S,0,0);cx.globalA
 const FASES=[[0,'Todavía no lo tocas. El celular enseña el bloqueo.'],[1,'Tocas el sensor. Android todavía no le avisa a nadie.'],[214,'Te reconoce, y la animación arranca con tu dedo puesto.'],[352,'El sistema ya abrió, pero la ventana sigue enseñando el bloqueo.'],[544,'El inicio se empieza a descubrir.'],[563,'Aquí se levantó el dedo en el desbloqueo que medimos.'],[684,'Listo: inicio descubierto.']];
 let fa='';const fase=()=>{const f=FASES.filter(q=>q[0]<=t).pop(),n=Math.round(t);const k=n+f[1];if(k===fa)return;fa=k;$('fase').innerHTML=`<b>${n} ms</b>${f[1]}`};
 const estado=()=>{abierto=t>=774;$('dedo').hidden=t>=684;$('cerrar').hidden=!abierto;$('ms').value=t;fase()};
-let ult=0,vivo=true,ped=0;const pide=()=>{if(!ped)ped=requestAnimationFrame(cuadro)};
-const cuadro=n=>{ped=0;const dt=Math.min(300,n-ult);ult=n;if(corre){t=Math.min(800,t+dt/($('lento').checked?4:1));if(t>=800)corre=false;estado()}px+=(mx-px)*.12;py+=(my-py)*.12;pinta();if(vivo&&(corre||!calma&&!abierto||Math.abs(mx-px)+Math.abs(my-py)>.01))pide()};
+let vivo=true,ped=0,ini=0;const van=()=>lim((performance.now()-ini)/($('lento').checked?4:1),1,800);   // con reloj, no con cuadros: en un celular lento también cuenta bien
+const pide=()=>{if(!ped)ped=requestAnimationFrame(cuadro)};
+const cuadro=()=>{ped=0;if(corre){t=van();if(t>=800)corre=false;estado()}px+=(mx-px)*.12;py+=(my-py)*.12;pinta();if(vivo&&(corre||!calma&&!abierto||Math.abs(mx-px)+Math.abs(my-py)>.01))pide()};
 const pon=v=>{T=v;raiz.dataset.t=v;t=0;corre=false;estado();pide()};
-const toca=e=>{if(e.type==='keydown'&&(e.repeat||!'Enter '.includes(e.key)))return;e.preventDefault();if(t>214)return;baja=1;t=1;corre=true;$('dedo').classList.remove('llama');ult=performance.now();pide()};
-const suelta=()=>{if(!baja)return;baja=0;if(t<214){corre=false;t=0;estado();$('fase').innerHTML='<b>Casi</b>No alcanzó a reconocerte. Deja el dedo un poquito más.';fa='';pide()}};
+const toca=e=>{if(e.type==='keydown'&&(e.repeat||!'Enter '.includes(e.key)))return;e.preventDefault();if(t>214)return;baja=1;t=1;corre=true;$('dedo').classList.remove('llama');ini=performance.now();pide()};
+const suelta=e=>{if(!baja||e.type==='blur'&&e.target!==window)return;baja=0;t=van();if(t<214){corre=false;t=0;estado();$('fase').innerHTML='<b>Casi</b>No alcanzó a reconocerte. Deja el dedo un poquito más.';fa='';pide()}};
 $('dedo').addEventListener('pointerdown',toca);$('dedo').addEventListener('keydown',toca);$('dedo').addEventListener('contextmenu',e=>e.preventDefault());for(const k of['pointerup','pointercancel','keyup','blur'])addEventListener(k,suelta,true);
 $('cerrar').addEventListener('click',()=>{t=0;corre=false;estado();$('dedo').focus({preventScroll:true});pide()});
 $('ms').addEventListener('input',e=>{corre=false;t=+e.target.value;estado();pide()});
 document.querySelectorAll('[name=tema]').forEach(r=>r.addEventListener('change',()=>pon(+r.value)));
 addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx=lim((e.clientX-r.left-r.width/2)/500,-1,1);my=lim((e.clientY-r.top-r.height/2)/600,-1,1);pide()},{passive:true});
-const ve=new IntersectionObserver(q=>{vivo=q[0].isIntersecting;if(vivo){ult=performance.now();pide()}});ve.observe(cv);
+const ve=new IntersectionObserver(q=>{vivo=q[0].isIntersecting;if(vivo)pide()});ve.observe(cv);
 const mide=new ResizeObserver(()=>{if(Math.abs(cv.width-cv.clientWidth*Math.min(devicePixelRatio||1,2))>2)arma()});mide.observe(cv);
 const fotos={fondo:'fondo',sombra:'sombra',arana:'arana',brillo:'brillo',cabeza:'cabeza',ojos:'ojos',colmillo:'colmillo',cuadro:'cuadro-arana',troca:'cuadro-troca'};for(let k=0;k<10;k++)fotos['n'+k]='n'+k;
 Promise.all(Object.entries(fotos).map(([k,f])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[k]=i;ok()};i.onerror=ok;i.src=`img/${f}.webp`}))).then(arma);
