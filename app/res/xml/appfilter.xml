@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <iconback img1="c_placa" />
+    <scale factor="0.62" />
+    <!-- disfraces: apps que cambian de icono solas -->
+</resources>

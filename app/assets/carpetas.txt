@@ -1,0 +1,4 @@
+Mensajes: com.whatsapp org.telegram.messenger com.discord com.google.android.gm
+Redes: com.instagram.android com.facebook.katana com.zhiliaoapp.musically com.pinterest
+Google: com.google.android.googlequicksearchbox com.google.android.apps.photos com.google.android.apps.maps com.google.android.youtube
+Musica y video: com.spotify.music com.google.android.apps.youtube.music com.netflix.mediaclient

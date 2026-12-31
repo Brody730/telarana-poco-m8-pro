@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es-MX"><head><meta charset="utf-8"><title>Telaraña para POCO</title>
+<meta name="claude:search" content="Página de un proyecto personal para darle otro aspecto a un POCO M8 Pro 5G con HyperOS 4, sin root. Trae un celular en vivo: al dejar el dedo en el sensor, una araña muerde y se abre. Se puede cambiar de tema, recorrer el desbloqueo milisegundo por milisegundo y armar un prompt propio. También muestra métricas y costo.">
+<meta name="description" content="Un POCO M8 Pro personalizado sin root: pruébalo en vivo, mira los números y arma el prompt para hacer el tuyo.">
+<meta property="og:title" content="Un celular que muerde, sin root"><meta property="og:description" content="Pruébalo en vivo y arma el prompt para hacer el tuyo."><meta property="og:image" content="imagenes/bloqueo.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#26272c;--i:#f3f4f6;--p:#141518;--a:#62e052;--b:#0b1a09;--s:#747885}
+:root[data-t="1"]{--g:#f5a01f;--i:#2a0a18;--p:#ffe0a3;--a:#a3124a;--b:#fff;--s:#9c5600}
+:root[data-t="2"]{--g:#0b5a61;--i:#effdf8;--p:#063b41;--a:#ffd34d;--b:#2a2100;--s:#46a3ab}
+:root[data-t="3"]{--g:#3b485a;--i:#fbf8ee;--p:#222c3a;--a:#ffdf45;--b:#251f00;--s:#8597ae}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--g);color:var(--i);font:17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:400 clamp(36px,6vw,52px)/1.05 Anton,Impact,"Arial Narrow",sans-serif;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(32px,4.6vw,44px)}h3{margin:0;font-size:18px}p{margin:0 0 14px;max-width:62ch}a{color:inherit}
+.band{padding:clamp(36px,6vw,80px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}.dark{background:var(--p)}
+nav{display:flex;gap:4px 22px;flex-wrap:wrap;padding:12px max(5vw,16px);font-weight:600}nav a{padding:10px 0;text-decoration:none}nav a:hover{text-decoration:underline}nav b{margin-right:auto;padding:10px 0}
+.btn,button{font:700 16px/1.2 "Instrument Sans",system-ui,sans-serif;min-height:46px;padding:12px 20px;border:2px solid var(--i);border-radius:12px;background:transparent;color:var(--i);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.a,button.a{background:var(--a);border-color:var(--a);color:var(--b)}:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,5vw,72px);align-items:center;padding-top:clamp(8px,2vw,28px)}
+#cel{position:relative;width:min(100%,330px);margin-inline:auto;border-radius:44px;background:#0a0a0b;padding:9px;box-shadow:0 0 0 2px #6d7078,0 30px 50px #0007}
+#cel canvas{display:block;width:100%;aspect-ratio:1280/2772;border-radius:36px;background:#1b1c20}
+#dedo{position:absolute;left:50%;top:90%;width:92px;height:92px;min-height:0;padding:0;transform:translate(-50%,-50%);border-radius:50%;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dedo::after{content:"";position:absolute;inset:14px;border-radius:50%;border:3px solid #ffffffb0}#dedo:not([hidden]).llama::after{animation:l 1.5s infinite}
+@keyframes l{50%{transform:scale(1.22);opacity:.45}}
+#cerrar{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#000b;border-color:#fff8;color:#fff;white-space:nowrap}[hidden]{display:none!important}
+.temas{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:20px 0}.temas legend{font-weight:700;margin-bottom:8px;padding:0}
+.temas label{position:relative}.temas input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.temas span{display:flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--s);font-weight:600}.temas input:checked+span{background:var(--i);color:var(--g);border-color:var(--i)}.temas input:focus-visible+span{outline:3px solid var(--a);outline-offset:3px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--a);cursor:pointer}
+#fase{font-weight:700;min-height:3.1em;margin:0}#fase b{font:400 26px/1 Anton,Impact,sans-serif;margin-right:8px;font-variant-numeric:tabular-nums}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}form label{display:grid;gap:6px;font-weight:600}form .w{grid-column:1/-1}
+form input[type=text]{font:16px/1.3 "Instrument Sans",system-ui,sans-serif;padding:12px 14px;min-height:48px;border-radius:10px;border:2px solid var(--s);background:var(--p);color:var(--i);width:100%}
+.chk{display:flex;flex-wrap:wrap;gap:4px 22px;border:0;padding:0;margin:0}.chk legend{font-weight:700;padding:0;margin-bottom:4px}.chk label{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:500}.chk input{width:22px;height:22px;accent-color:var(--a);flex:none}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.55 "Instrument Sans",system-ui,sans-serif;background:var(--p);color:var(--i);border:2px solid var(--s);border-radius:14px;padding:18px;max-height:560px;overflow:auto}
+details{border-top:2px solid var(--s)}details:last-of-type{border-bottom:2px solid var(--s)}summary{cursor:pointer;padding:15px 0;min-height:44px;font-weight:700;font-size:18px}summary small{display:block;font-weight:400;font-size:15px}details[open]{padding-bottom:18px}.dark pre{background:var(--g)}
+.par{margin:0 0 28px}.par h3{margin-bottom:8px}.bar{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;margin:5px 0}.bar i{display:block;height:34px;border-radius:0 6px 6px 0;background:var(--s);min-width:3px}.bar.d i{background:var(--a)}.bar div{display:flex;align-items:center;gap:10px}.bar em{font-style:normal;font-weight:700;white-space:nowrap}.nota{font-size:15px;opacity:.86}
+.gasto{display:flex;gap:2px;height:76px;margin:18px 0 10px}.gasto i{display:block;border-radius:4px}.gasto i:nth-child(1){background:var(--a)}.gasto i:nth-child(2){background:var(--i)}.gasto i:nth-child(3){background:var(--s)}
+.key{list-style:none;margin:0 0 14px;padding:0}.key li{display:flex;gap:10px;align-items:baseline;padding:5px 0}.key u{flex:none;width:14px;height:14px;border-radius:3px;background:var(--a)}.key li:nth-child(2) u{background:var(--i)}.key li:nth-child(3) u{background:var(--s)}.key b{margin-left:auto}
+.big{font:400 clamp(60px,10vw,104px)/1 Anton,Impact,sans-serif;margin:0 0 6px}ul.lista{margin:0;padding-left:1.1em}ul.lista li{margin-bottom:11px}
+footer{padding:28px max(5vw,16px) 40px;font-size:15px}
+@media(max-width:640px){#hero{grid-template-columns:minmax(0,1fr);gap:22px}#hero>div:first-child{display:contents}#hero h1,#hero h1+p{order:-2;margin:0}#cel{order:-1;width:min(66vw,270px)}.temas{margin:0}.two,form{grid-template-columns:minmax(0,1fr)}nav a:not(.k){display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<nav aria-label="Secciones"><b>Telaraña</b><a href="#tuyo">Haz el tuyo</a><a href="#numeros">Números</a><a href="#ojo">Antes de probar</a><a class="k" href="https://ko-fi.com/brody730">Ko-fi</a></nav>
+<main>
+<section class="band" id="hero" aria-label="Pruébalo">
+ <div>
+  <h1>Un celular que muerde, sin root</h1>
+  <p>Es un POCO M8 Pro 5G con HyperOS 4. <strong>Deja el dedo en el sensor</strong> y espera a que te reconozca.</p>
+  <fieldset class="temas"><legend>Cámbiale el tema</legend>
+   <label><input type="radio" name="tema" id="tema0" value="0" checked><span>Araña, el original</span></label>
+   <label><input type="radio" name="tema" id="tema1" value="1"><span>Cempasúchil</span></label>
+   <label><input type="radio" name="tema" id="tema2" value="2"><span>Cenote</span></label>
+   <label><input type="radio" name="tema" id="tema3" value="3"><span>Tormenta</span></label></fieldset>
+  <p id="fase" aria-live="off"></p>
+  <label for="ms" class="nota">Arrastra para recorrer el desbloqueo por milisegundos. Son tiempos de uno real, medido en el celular.</label>
+  <input type="range" id="ms" min="0" max="800" value="0">
+  <div class="row"><label class="row" style="min-height:44px"><input type="checkbox" id="lento" checked style="width:22px;height:22px;accent-color:var(--a)"> Cámara lenta</label><a class="btn a" href="#tuyo">Haz el tuyo</a></div>
+ </div>
+ <div id="cel"><canvas id="lienzo" role="img" aria-label="Pantalla de bloqueo del celular con reloj, figura principal y sensor de huella"></canvas>
+  <button id="dedo" class="llama" aria-label="Sensor de huella: déjalo presionado para abrir"></button><button id="cerrar" hidden>Volver a bloquear</button></div>
+</section>
+<section class="band dark" id="tuyo">
+ <div><h2>Inspírate, no lo calques</h2>
+ <p>¿Te gustó la araña y la quieres igual? Adelante, el código está completo. Pero sale mejor algo tuyo: lo que te gusta, tu ciudad, tu chamba, tu perro. Copia de la copia ya hay mucha.</p>
+ <p>Llena esto y pégaselo a tu asistente de programación con el celular conectado por USB. Sirve para el tema que quieras.</p></div>
+ <div class="two" style="margin-top:26px">
+  <form id="f" autocomplete="off" style="align-content:start">
+   <label for="modelo">Tu celular<input type="text" id="modelo" value="POCO M8 Pro 5G"></label>
+   <label for="sistema">Versión<input type="text" id="sistema" value="HyperOS 4, Android 17"></label>
+   <label for="tema" class="w">Tu tema<input type="text" id="tema" value="papel picado moviéndose con el viento"></label>
+   <label for="colores" class="w">Colores<input type="text" id="colores" value="rosa mexicano, naranja y morado"></label>
+   <label for="evitar" class="w">Lo que no quieres<input type="text" id="evitar" value="que se vea recargado o que gaste mucha pila"></label>
+   <fieldset class="chk w" id="piezas"><legend>¿Qué quieres cambiar?</legend></fieldset>
+   <fieldset class="chk w"><legend>Liquid Glass</legend><label for="cristal"><input type="checkbox" id="cristal"> Mi celular ya trae ese aspecto de cristal</label></fieldset>
+   <div class="row w"><button type="button" id="idea">Dame una idea</button></div>
+  </form>
+  <div><pre id="salida" tabindex="0" aria-label="Tu prompt"></pre><div class="row" style="margin-top:12px"><button class="a" id="copia" data-de="salida">Copiar mi prompt</button></div></div>
+ </div>
+</section>
+<section class="band"><div><h2>Un prompt por pieza</h2><p>Traen los trucos que más costó encontrar, y ya usan lo que escribiste arriba.</p></div><div id="lista"></div></section>
+<section class="band dark" id="numeros"><div><h2>Medido, no de ojo</h2></div>
+ <div class="two" style="margin-top:12px"><div id="barras"></div>
+ <div><p class="big">89 USD</p><p>costaría a precio de API lo que se usó para hacerlo. Es una estimación: se hizo desde la app, no pagando por uso.</p>
+  <div class="gasto" role="img" aria-label="Releer la conversación 52, escribir 19 y guardar contexto 18 dólares"><i style="flex:52.5"></i><i style="flex:18.9"></i><i style="flex:17.9"></i></div>
+  <ul class="key"><li><u></u>Releer la misma conversación <b>52 USD</b></li><li><u></u>Escribir respuestas y código <b>19 USD</b></li><li><u></u>Guardar contexto <b>18 USD</b></li></ul>
+  <p>Fueron 5.3 horas activas en un día, 553 respuestas y 923 usos de herramientas con Claude Opus 5.6. Más de la mitad se fue en releer una sola plática larguísima. <strong>Haz una conversación por pieza y te sale más barato.</strong></p></div></div>
+</section>
+<section class="band" id="ojo"><div class="two">
+ <div><h2>Antes de probarlo</h2><ul class="lista">
+  <li><strong>Fue un proyecto estético y personal.</strong> Se hizo para un celular y para un gusto, no pensando en los demás.</li>
+  <li><strong>Sólo se probó en un POCO M8 Pro 5G</strong> con HyperOS 4 y Android 17. En otro Xiaomi puede verse movido, y en otras marcas hay partes que no van a jalar.</li>
+  <li><strong>¿Tu Xiaomi ya trae Liquid Glass?</strong> Usa ése: es del sistema y se ve más parejo.</li>
+  <li><strong>El inicio aparece unos 0.3 segundos después</strong> para que se alcance a ver la mordida.</li>
+  <li><strong>Falta probarlo</strong> con una llamada entrando sobre el bloqueo y con apps de banco abiertas.</li>
+  <li><strong>Guarda tus ajustes</strong> antes de cambiarlos, con el comando para regresarlos.</li></ul></div>
+ <div><h2>Lo que aprendimos de HyperOS 4</h2><ul class="lista">
+  <li>Congela las apps en segundo plano como 1 segundo después de desconectar el cable. Se arregla con batería en "Sin restricciones".</li>
+  <li>Ya que reconoce tu dedo, quita el bloqueo en menos de 0.1 segundos. Una animación de huella tiene que estar lista desde antes.</li>
+  <li>Una ventana encima con opacidad mayor a 0.8 se come los toques.</li>
+  <li>El desenfoque al cambiar de página se ve padre, pero se siente lento.</li>
+  <li>El buscador con anuncios no se puede desactivar sin root. Se puede tapar.</li></ul>
+  <div class="row" style="margin-top:20px"><a class="btn" href="https://github.com/Brody730/telarana-poco-m8-pro">Ver el código en GitHub</a></div></div>
+</div></section>
+<section class="band" style="background:var(--a);color:var(--b)"><div class="row" style="justify-content:space-between;gap:20px"><div><h2 style="margin-bottom:8px">¿Te sirvió?</h2><p style="margin:0">Todo esto es gratis. Si quieres invitarme un café, se agradece.</p></div><a class="btn" style="border-color:var(--b);background:var(--b);color:var(--a)" href="https://ko-fi.com/brody730">ko-fi.com/brody730</a></div></section>
+</main>
+<footer class="dark">Hecho por Brody730 con Claude Code. Código y arte con licencia MIT; el parche de Hyper Bridge conserva la suya, Apache 2.0. Sin relación con Xiaomi, POCO ni Hyper Bridge.</footer>
+<script src="prompts.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),raiz=document.documentElement,W=1280,H=2772,SX=639,SY=2518;
+/* ---------- prompts ---------- */
+const campos=['modelo','sistema','tema','colores','evitar'],vacio={modelo:'mi celular',sistema:'mi versión',tema:'[tu tema]',colores:'[tus colores]',evitar:'nada en especial'};
+const llena=t=>t.replace(/\{(\w+)\}/g,(_,k)=>$(k).value.trim()||vacio[k]);
+$('piezas').insertAdjacentHTML('beforeend',PROMPTS.filter(p=>!['fluidez','regresar'].includes(p.id)).map((p,i)=>`<label for="z-${p.id}"><input type="checkbox" id="z-${p.id}" ${i<3?'checked':''}> ${p.nombre}</label>`).join(''));
+$('lista').innerHTML=PROMPTS.map((p,i)=>`<details ${i?'':'open'}><summary>${p.nombre}<small>${p.nota}</small></summary><pre id="t-${p.id}" tabindex="0"></pre><div class="row" style="margin-top:12px"><button data-de="t-${p.id}">Copiar</button></div></details>`).join('');
+const escribe=()=>{
+  const pz=PROMPTS.filter(p=>$('z-'+p.id)?.checked).map(p=>'- '+p.nombre).join('\n')||'- Propónme tú por dónde empezar';
+  $('salida').textContent=llena(`Quiero personalizar mi {modelo} con {sistema}, sin root y sin desbloquear el bootloader. Está conectado por USB con adb.
+
+Tema: {tema}.
+Colores: {colores}.
+No quiero: {evitar}.
+
+Piezas, una por una y en este orden:
+${pz}
+
+`)+($('cristal').checked?'Mi celular ya trae Liquid Glass: úsalo como base y no lo imites con ventanas propias.\n\n':'Revisa primero si mi celular ofrece Liquid Glass o algo parecido. Si lo trae, úsalo en vez de imitarlo.\n\n')+`Reglas:
+- El arte debe ser original, hecho para mi tema. Nada de personajes, marcas ni diseños de otras personas.
+- Enséñame 3 opciones antes de aplicar un cambio de aspecto.
+- Antes de cambiar un ajuste, guarda su valor original y dame el comando para regresarlo.
+- No leas ni guardes notificaciones, mensajes ni apps de banco. No tomes capturas con otra app abierta.
+- Pregúntame antes de desinstalar, aceptar licencias o publicar algo.
+- No me digas que quedó sin medirlo en el celular. Dime qué no pudiste comprobar.
+
+Empieza por revisar qué se puede hacer en este modelo y dame un plan corto.`;
+  for(const p of PROMPTS)$('t-'+p.id).textContent=llena(p.texto);
+};
+$('f').addEventListener('input',escribe);$('f').addEventListener('submit',e=>e.preventDefault());
+let ni=0;$('idea').addEventListener('click',()=>{const[t,c]=IDEAS[ni++%IDEAS.length];$('tema').value=t;$('colores').value=c;for(const k of['tema','colores'])$(k).dispatchEvent(new Event('input',{bubbles:true}))});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-de]');if(!b)return;const o=$(b.dataset.de),antes=b.dataset.t||=b.textContent;
+  try{await navigator.clipboard.writeText(o.textContent);b.textContent='Copiado'}catch{getSelection().selectAllChildren(o);b.textContent='Seleccionado: cópialo con tu teclado'}
+  setTimeout(()=>b.textContent=antes,2200)});
+/* ---------- números ---------- */
+const B=[['Cuadros que llegan tarde al pasar páginas rápido',48,30,'%','Con desenfoque','Sin él','Sin desenfoque varió de 26 a 34 % entre rondas.'],['Lo que tarda en empezar la animación de la huella',800,330,'ms','Primera','Final','La final varió de 210 a 450 ms, según lo que tarda en reconocer el dedo.'],['Lo que tarda una app en arrancar al tocarla',112,94,'ms','Antes','Después','Promedio de 16 toques seguidos. No se perdió ninguno.']];
+$('barras').innerHTML=B.map(([t,a,d,u,x,y,n])=>`<div class="par"><h3>${t}</h3>`+[[a,x,''],[d,y,' d']].map(([v,l,c])=>`<div class="bar${c}"><span class="nota">${l}</span><div><i style="width:${v/a*74}%"></i><em>${v===330||v===30?'cerca de ':''}${v} ${u}</em></div></div>`).join('')+`<p class="nota" style="margin-top:6px">${n}</p></div>`).join('');
+/* ---------- el celular ---------- */
+const cv=$('lienzo'),cx=cv.getContext('2d'),calma=matchMedia('(prefers-reduced-motion:reduce)').matches,img={};
+let T=0,t=0,corre=false,baja=0,abierto=false,px=0,py=0,mx=0,my=0,S=1,capas=[],venas,rayo;
+const azar=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let q=Math.imul(s^s>>>15,1|s);q=q+Math.imul(q^q>>>7,61|q)^q;return((q^q>>>14)>>>0)/4294967296};
+const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r()),lim=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const crece=(L,r,x,y,rumbo,d,fin,o)=>{let a=rumbo;while(d<fin){a+=gauss(r)*o.g+(rumbo-a)*.12;const u=x+o.p*Math.cos(a),v=y+o.p*Math.sin(a);L.push([x,y,u,v,d]);x=u;y=v;d+=o.p;if(d>90&&r()<o.r)crece(L,r,x,y,a+(r()<.5?.7:-.7),d,d+(fin-d)*.6,o)}};
+{const r=azar(1991);venas=[];for(const l of[-1,1])for(let i=0;i<8;i++)crece(venas,r,SX+l*52,2600,(-90+l*(-24+i*21+r()*10))*Math.PI/180,0,1000*(.55+.45*r()),{g:.3,p:17,r:.085});venas.sort((a,b)=>a[4]-b[4]);
+ const q=azar(7);rayo=[];for(let i=0;i<6;i++)crece(rayo,q,SX,SY-60,(-90+(i-2.5)*24)*Math.PI/180,0,1700+q()*500,{g:.55,p:46,r:.07});rayo.sort((a,b)=>a[4]-b[4])}
+const hasta=(L,d)=>{let a=0,b=L.length;while(a<b){const m=a+b>>1;L[m][4]<d?a=m+1:b=m}return a};
+const trazo=(L,n,de,c,g)=>{cx.strokeStyle=c;cx.lineCap='round';for(let k=0;k<3;k++){cx.beginPath();for(let i=de;i<n;i++){const s=L[i];if((s[4]<230?0:s[4]<520?1:2)!==k)continue;cx.moveTo(s[0],s[1]);cx.lineTo(s[2],s[3])}cx.lineWidth=g[k];cx.stroke()}};
+const capa=(f,w=W,h=H)=>{const c=document.createElement('canvas');c.width=Math.ceil(w*S);c.height=Math.ceil(h*S);const g=c.getContext('2d');g.scale(S,S);f(g);return c};
+const circ=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()},grad=(g,y0,y1,...c)=>{const q=g.createLinearGradient(0,y0,0,y1);c.forEach((k,i)=>q.addColorStop(i/(c.length-1),k));return q};
+const flor=(g,x,y,r,cs)=>{circ(g,x+r*.06,y+r*.1,r*1.02,'#1c04124d');for(let k=0;k<6;k++){const R=r*(1-k*.165),n=20-k*2;for(let i=0;i<n;i++){const a=i/n*6.283+k*.4,z=R*.3;circ(g,x+Math.cos(a)*(R-z)+z*.12,y+Math.sin(a)*(R-z)+z*.2,z*1.03,cs[0]);circ(g,x+Math.cos(a)*(R-z),y+Math.sin(a)*(R-z),z*.94,cs[1+k%2+(Math.sin(a)<-.2?1:0)])}}circ(g,x,y,r*.12,cs[0])};
+const arma=()=>{const w=cv.clientWidth*Math.min(devicePixelRatio||1,2);if(!w)return;cv.width=Math.round(w);cv.height=Math.round(w*H/W);S=cv.width/W;
+ const con=(...L)=>L.map(([d,f])=>[d,capa(f)]),I=(g,n,x=-44,y=-90,w=W+88,h=H+180)=>img[n]&&g.drawImage(img[n],x,y,w,h);
+ capas=[con([14,g=>I(g,'fondo')],[40,g=>{I(g,'sombra',18,34,W,H)}],[20,g=>I(g,'arana',0,0,W,H)],[34,g=>I(g,'brillo',0,0,W,H)]),
+ con([14,g=>{g.fillStyle=grad(g,0,H,'#2b0718','#6d1036','#a82a3a');g.fillRect(-60,-60,W+120,H+120);const r=azar(5);for(let i=0;i<26;i++)flor(g,r()*W,r()*H,50+r()*60,['#7a2410','#a63c14','#b84c18','#c25a1c'])}],[30,g=>{for(const[x,y,q]of[[1180,960,250],[60,1240,300],[1230,2060,330],[180,2280,280]])flor(g,x,y,q,['#b34806','#e07a0a','#ee930f','#f7a824'])}],[60,g=>flor(g,650,1560,500,['#c65a04','#f08c0c','#fba51f','#ffc247'])]),
+ con([10,g=>{g.fillStyle=grad(g,0,H,'#0a3a3d','#062b30');g.fillRect(-60,-60,W+120,H+120);g.fillStyle='#d9f7d2';g.beginPath();g.ellipse(660,330,520,250,0,0,7);g.fill();g.fillStyle='#8fd6b4';g.beginPath();g.ellipse(660,372,470,196,0,0,7);g.fill();for(const[a,b,c]of[[420,120,.16],[640,90,.22],[850,130,.13]]){g.fillStyle=`rgba(220,255,226,${c})`;g.beginPath();g.moveTo(a-60,360);g.lineTo(a+90,360);g.lineTo(a+b+190,1900);g.lineTo(a-b-170,1900);g.fill()}}],
+  [26,g=>{const r=azar(3);g.lineCap='round';for(let i=0;i<24;i++){const x=70+r()*1150,l=420+r()*820;g.strokeStyle=i%3?'#0b4a40':'#1a6a52';g.lineWidth=7+r()*9;g.beginPath();g.moveTo(x,r()*240-60);g.quadraticCurveTo(x+r()*70-35,l*.6,x+r()*50-25,l);g.stroke()}g.fillStyle='#04262a';g.beginPath();g.moveTo(-90,-90);g.lineTo(330,-90);g.quadraticCurveTo(170,300,210,700);g.quadraticCurveTo(60,1100,130,1560);g.lineTo(-90,1640);g.fill();g.beginPath();g.moveTo(1390,-90);g.lineTo(1000,-90);g.quadraticCurveTo(1150,340,1090,760);g.quadraticCurveTo(1230,1150,1160,1560);g.lineTo(1390,1640);g.fill()}],
+  [46,g=>{g.fillStyle=grad(g,1540,H,'#2fb7ab','#0e7480','#063f49');g.fillRect(-90,1560,W+180,H);for(let i=0;i<9;i++){g.strokeStyle=`rgba(226,255,240,${.34-i*.032})`;g.lineWidth=9;g.beginPath();g.ellipse(660,1880,130+i*110,34+i*29,0,0,7);g.stroke()}}]),
+ con([10,g=>{g.fillStyle=grad(g,0,H,'#1f2a3a','#46566b','#d08a4a','#3a4a5c');g.fillRect(-60,-60,W+120,H+120)}],...[[12,-190,'#2a3749','#354559',2],[24,960,'#56667b','#6d7e94',4],[42,1240,'#3b4a5e','#4d5e74',9]].map(([d,y,a,b,s])=>[d,g=>{const r=azar(s);for(let i=0;i<30;i++){const x=r()*1500-110,q=90+r()*190,z=y+Math.sin(i)*110+r()*90;circ(g,x+14,z+34,q,a);circ(g,x,z,q*.96,b)}}]),
+  [80,g=>{for(let k=0;k<6;k++){g.fillStyle=['#33465a','#2b3d50','#243547','#1d2c3d','#172433','#111c29'][k];g.beginPath();g.moveTo(-120,H+90);for(let x=-120;x<=W+120;x+=40)g.lineTo(x,1900+k*150+Math.sin(x/(150+k*26)+k*2)*34);g.lineTo(W+120,H+90);g.fill()}}])];
+ pide()};
+const hora=()=>{const d=new Date();return[String(d.getHours()).padStart(2,'0'),String(d.getMinutes()).padStart(2,'0'),d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})]};
+const cierre=b=>b<0?-.13:b<70?-.13+1.25*(b/70)**2:b<150?1.12-.12*(b-70)/80:b<380?1+.05*Math.sin(b/26):1-.7*Math.min(1,(b-380)/160);
+const centro=(s,y,f,c,a=1)=>{cx.globalAlpha=a;cx.fillStyle=c;cx.font=f;cx.textAlign='center';cx.fillText(s,W/2,y);cx.globalAlpha=1};
+const placa=(x,y,w,h,r,c)=>{cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,w,h,r);cx.fill()};
+const inicio=()=>{const[h,m]=hora(),P=[['#0c0c0e','#f1efe8','#24252a','#62e052'],['#3a0a20','#fba51f','#6d1036','#ffd98a'],['#052d33','#2fb7ab','#0a4a52','#ffd34d'],['#1d2836','#8fa3ba','#33445a','#ffdf45']][T];
+ cx.fillStyle=P[0];cx.fillRect(0,0,W,H);if(T===0&&img.fondo){cx.globalAlpha=.35;cx.drawImage(img.fondo,-40-10*px,-80-10*py,W+80,H+160);cx.globalAlpha=1}
+ if(T===0&&img.n9){[[h[0],330,130],[h[1],560,160],[m[0],480,440],[m[1],710,470]].forEach(([n,x,y])=>cx.drawImage(img['n'+n],x,y,262,341))}else{centro(h,520,'800 470px system-ui,sans-serif',P[1]);centro(m,880,'800 470px system-ui,sans-serif',P[3])}
+ const iy=T===0?920:1040;if(T===0){img.troca&&(cx.save(),cx.beginPath(),cx.roundRect(90,iy,1100,592,54),cx.clip(),cx.drawImage(img.troca,90,iy,1100,592),cx.restore());img.cuadro&&(cx.save(),cx.beginPath(),cx.roundRect(90,1580,1100,592,54),cx.clip(),cx.drawImage(img.cuadro,90,1580,1100,592),cx.restore())}
+ else{placa(90,iy,1100,560,60,P[2]);cx.save();cx.beginPath();cx.roundRect(90,iy,1100,560,60);cx.clip();capas[T]?.slice(-1).forEach(([,c])=>cx.drawImage(c,0,iy-[0,1280,1600,1840][T],W,H));cx.restore();placa(90,1680,530,460,60,P[2]);placa(660,1680,530,460,60,P[1]);
+  cx.lineWidth=44;cx.lineCap='round';cx.strokeStyle=P[0];cx.beginPath();cx.arc(355,1910,140,0,7);cx.stroke();cx.strokeStyle=P[3];cx.beginPath();cx.arc(355,1910,140,-1.57,2.7);cx.stroke();cx.fillStyle=P[0];cx.textAlign='center';cx.font='800 290px system-ui,sans-serif';cx.fillText(new Date().getDate(),925,2012)}
+ for(let k=0;k<4;k++){const x=104+k*290;placa(x,2290,190,190,58,P[2]);cx.strokeStyle=P[1];cx.lineWidth=12;cx.beginPath();if(k===0)cx.arc(x+95,2385,42,0,7);else if(k===1)cx.roundRect(x+50,2345,90,72,20);else if(k===2){cx.moveTo(x+55,2418);cx.lineTo(x+95,2346);cx.lineTo(x+135,2418);cx.closePath()}else{cx.rect(x+54,2344,82,82)}cx.stroke()}};
+const efecto=b=>{if(b<0||b>560)return;const s=lim((b-40)/260),e=1-(1-s)**2,va=lim((560-b)/170);cx.save();cx.globalAlpha=va;
+ if(T===0){if(b>40){const q=cx.createRadialGradient(SX,SY,0,SX,SY,330);q.addColorStop(0,'rgba(77,255,58,.7)');q.addColorStop(.5,'rgba(34,184,30,.33)');q.addColorStop(1,'transparent');cx.fillStyle=q;cx.fillRect(SX-330,SY-330,660,660);const n=hasta(venas,e*1012);trazo(venas,n,0,'#050805e6',[17,14,11.5]);trazo(venas,n,0,'#39c932',[9,6,3.5]);if(s<1){cx.globalAlpha=va*(1-s);trazo(venas,n,hasta(venas,e*1012-150),'#d8ffc4',[6,4,2.5])}}}
+ if(T===1){const r=azar(11);for(let i=0;i<90;i++){const a=r()*6.283,d=(120+r()*1250)*e,z=26+r()*44;cx.save();cx.translate(SX+Math.cos(a)*d,SY+Math.sin(a)*d*.95-e*260);cx.rotate(a+e*4*(r()-.5));cx.fillStyle=['#ffc247','#f08c0c','#e4541a','#ffdf8a'][i%4];cx.beginPath();cx.ellipse(0,0,z,z*.55,0,0,7);cx.fill();cx.restore()}}
+ if(T===2){for(let k=0;k<7;k++){const q=lim(e*1.5-k*.1);if(!q)continue;cx.strokeStyle=k%2?'#ffd34d':'#e6fff4';cx.globalAlpha=va*(1-q*.7);cx.lineWidth=26-k*2;cx.beginPath();cx.ellipse(SX,SY,q*1250,q*1050,0,0,7);cx.stroke()}}
+ if(T===3){cx.fillStyle=`rgba(255,244,190,${.3*(1-s)})`;cx.fillRect(0,0,W,H);const n=hasta(rayo,e*2300);trazo(rayo,n,0,'#ffdf4566',[46,34,24]);trazo(rayo,n,0,'#fffbe0',[18,12,8])}
+ cx.restore()};
+const pinta=()=>{if(!capas.length)return;cx.setTransform(S,0,0,S,0,0);cx.globalAlpha=1;const b=t-214,tapa=1-lim((b-330)/140);if(tapa<1)inicio();
+ if(tapa>0){const[h,m,f]=hora(),L=capas[T],luz=[1,2,2,4][T];cx.globalAlpha=tapa;
+  const pon=([d,c])=>{cx.globalAlpha=tapa;cx.drawImage(c,-d*px,-d*py,W,H)};
+  if(tapa<1){cx.save()}cx.fillStyle=['#26272c','#2b0718','#062b30','#1f2a3a'][T];cx.globalAlpha=tapa;cx.fillRect(0,0,W,H);L.slice(0,luz).forEach(pon);
+  centro(f,345,'600 58px "Instrument Sans",system-ui,sans-serif',T===2?'#06343a':'#f3f4f6',tapa*.95);centro(h+':'+m,790,'800 '+(T===0?430:440)+'px "Instrument Sans",system-ui,sans-serif',['#c5c8d6','#ffe9bd','#f4fff2','#fff6d6'][T],tapa*.94);
+  L.slice(luz).forEach(pon);if(tapa<1)cx.restore();cx.globalAlpha=tapa}
+ efecto(b);
+ if(tapa>0&&T===0&&img.cabeza){const k=b<0?-.13+.05*Math.sin((calma?0:performance.now())/450):cierre(b);cx.save();cx.globalAlpha=lim((560-b)/160);cx.translate(-5*px,-4*py);for(const l of[-1,1]){cx.save();cx.translate(SX+l*(122-22*k),2482+26*k);cx.rotate(-(20-27*k)*l*Math.PI/180);if(l>0)cx.scale(-1,1);cx.drawImage(img.colmillo,-158,-158,317,317);cx.restore()}for(const n of['cabeza','ojos'])cx.drawImage(img[n],SX-179,2322+12*k-179,358,358);cx.restore()}
+ if(t>0&&b<60){cx.save();cx.globalAlpha=.8*(1-lim(b/60));cx.strokeStyle='#fff';cx.lineWidth=10;for(let i=0;i<3;i++){cx.beginPath();cx.arc(SX,SY,140+i*34,t/90+i*2,t/90+i*2+2.6);cx.stroke()}cx.restore()}};
+const FASES=[[0,'Todavía no lo tocas. El celular enseña el bloqueo.'],[1,'Tocas el sensor. Android todavía no le avisa a nadie.'],[214,'Te reconoce, y la animación arranca con tu dedo puesto.'],[352,'El sistema ya abrió, pero la ventana sigue enseñando el bloqueo.'],[544,'El inicio se empieza a descubrir.'],[563,'Aquí se levantó el dedo en el desbloqueo que medimos.'],[684,'Listo: inicio descubierto.']];
+let fa='';const fase=()=>{const f=FASES.filter(q=>q[0]<=t).pop(),n=Math.round(t);const k=n+f[1];if(k===fa)return;fa=k;$('fase').innerHTML=`<b>${n} ms</b>${f[1]}`};
+const estado=()=>{abierto=t>=774;$('dedo').hidden=t>=684;$('cerrar').hidden=!abierto;$('ms').value=t;fase()};
+let ult=0,vivo=true,ped=0;const pide=()=>{if(!ped)ped=requestAnimationFrame(cuadro)};
+const cuadro=n=>{ped=0;const dt=Math.min(300,n-ult);ult=n;if(corre){t=Math.min(800,t+dt/($('lento').checked?4:1));if(t>=800)corre=false;estado()}px+=(mx-px)*.12;py+=(my-py)*.12;pinta();if(vivo&&(corre||!calma&&!abierto||Math.abs(mx-px)+Math.abs(my-py)>.01))pide()};
+const pon=v=>{T=v;raiz.dataset.t=v;t=0;corre=false;estado();pide()};
+const toca=e=>{if(e.type==='keydown'&&(e.repeat||!'Enter '.includes(e.key)))return;e.preventDefault();if(t>214)return;baja=1;t=1;corre=true;$('dedo').classList.remove('llama');ult=performance.now();pide()};
+const suelta=()=>{if(!baja)return;baja=0;if(t<214){corre=false;t=0;estado();$('fase').innerHTML='<b>Casi</b>No alcanzó a reconocerte. Deja el dedo un poquito más.';fa='';pide()}};
+$('dedo').addEventListener('pointerdown',toca);$('dedo').addEventListener('keydown',toca);$('dedo').addEventListener('contextmenu',e=>e.preventDefault());for(const k of['pointerup','pointercancel','keyup','blur'])addEventListener(k,suelta,true);
+$('cerrar').addEventListener('click',()=>{t=0;corre=false;estado();$('dedo').focus({preventScroll:true});pide()});
+$('ms').addEventListener('input',e=>{corre=false;t=+e.target.value;estado();pide()});
+document.querySelectorAll('[name=tema]').forEach(r=>r.addEventListener('change',()=>pon(+r.value)));
+addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx=lim((e.clientX-r.left-r.width/2)/500,-1,1);my=lim((e.clientY-r.top-r.height/2)/600,-1,1);pide()},{passive:true});
+const ve=new IntersectionObserver(q=>{vivo=q[0].isIntersecting;if(vivo){ult=performance.now();pide()}});ve.observe(cv);
+const mide=new ResizeObserver(()=>{if(Math.abs(cv.width-cv.clientWidth*Math.min(devicePixelRatio||1,2))>2)arma()});mide.observe(cv);
+const fotos={fondo:'fondo',sombra:'sombra',arana:'arana',brillo:'brillo',cabeza:'cabeza',ojos:'ojos',colmillo:'colmillo',cuadro:'cuadro-arana',troca:'cuadro-troca'};for(let k=0;k<10;k++)fotos['n'+k]='n'+k;
+Promise.all(Object.entries(fotos).map(([k,f])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[k]=i;ok()};i.onerror=ok;i.src=`img/${f}.webp`}))).then(arma);
+escribe();raiz.dataset.t=0;estado();document.fonts?.ready.then(pide);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>

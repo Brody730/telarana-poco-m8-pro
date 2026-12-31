@@ -1,0 +1,748 @@
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/MainActivity.kt b/app/src/main/java/com/d4viddf/hyperbridge/MainActivity.kt
+index 99ddc52..a833976 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/MainActivity.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/MainActivity.kt
+@@ -41,6 +41,7 @@ import androidx.navigation3.ui.NavDisplay
+ import com.d4viddf.hyperbridge.data.AppPreferences
+ import com.d4viddf.hyperbridge.data.db.AppDatabase
+ import com.d4viddf.hyperbridge.service.ListenerWatchdog
++import com.d4viddf.hyperbridge.service.PermanentIslandManager
+ import com.d4viddf.hyperbridge.service.ServiceHealthNotifier
+ import com.d4viddf.hyperbridge.ui.components.ChangelogSheet
+ import com.d4viddf.hyperbridge.ui.navigation.Navigator
+@@ -68,6 +69,16 @@ class MainActivity : AppCompatActivity() {
+         }
+     }
+ 
++    override fun onStart() {
++        super.onStart()
++        PermanentIslandManager.ownUiVisible.value = true
++    }
++
++    override fun onStop() {
++        super.onStop()
++        PermanentIslandManager.ownUiVisible.value = false
++    }
++
+     override fun onResume() {
+         super.onResume()
+         // Access granted but listener not bound (process restarted, listener never rebound): ask once.
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/data/AppPreferences.kt b/app/src/main/java/com/d4viddf/hyperbridge/data/AppPreferences.kt
+index 81d7283..cdb0420 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/data/AppPreferences.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/data/AppPreferences.kt
+@@ -256,6 +256,20 @@ class AppPreferences internal constructor(
+     suspend fun setFloatingSetupNoticePending(show: Boolean) =
+         save(SettingsKeys.FLOATING_SETUP_NOTICE_PENDING, show.toString())
+ 
++    val hideDuplicateBannersFlow: Flow<Boolean> = dao.getSettingFlow(SettingsKeys.HIDE_DUPLICATE_BANNERS).map { it.toBoolean(true) }
++
++    /** Channels whose banner we turned off, as "package|channelId", so they can be handed back. */
++    val silencedBannersFlow: Flow<Set<String>> = dao.getSettingFlow(SettingsKeys.SILENCED_BANNERS).map { it.deserializeSet() }
++
++    fun hideDuplicateBannersSync(): Boolean = memoryCache[SettingsKeys.HIDE_DUPLICATE_BANNERS].toBoolean(true)
++
++    suspend fun setHideDuplicateBanners(enabled: Boolean) = save(SettingsKeys.HIDE_DUPLICATE_BANNERS, enabled.toString())
++
++    suspend fun setBannerSilenced(entry: String, silenced: Boolean) {
++        val current = dao.getSetting(SettingsKeys.SILENCED_BANNERS).deserializeSet()
++        save(SettingsKeys.SILENCED_BANNERS, (if (silenced) current + entry else current - entry).serialize())
++    }
++
+     suspend fun setFloatingSetupConfirmed(packageName: String, confirmed: Boolean) {
+         val current = dao.getSetting(SettingsKeys.FLOATING_SETUP_CONFIRMED_PACKAGES).deserializeSet()
+         val updated = if (confirmed) current + packageName else current - packageName
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/data/db/AppSettings.kt b/app/src/main/java/com/d4viddf/hyperbridge/data/db/AppSettings.kt
+index e620198..8c90d6c 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/data/db/AppSettings.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/data/db/AppSettings.kt
+@@ -22,6 +22,8 @@ object SettingsKeys {
+     const val FEATURED_PERMISSION_WARNING = "featured_permission_warning"
+     const val FLOATING_SETUP_NOTICE_PENDING = "floating_setup_notice_pending"
+     const val FLOATING_SETUP_CONFIRMED_PACKAGES = "floating_setup_confirmed_packages"
++    const val HIDE_DUPLICATE_BANNERS = "hide_duplicate_banners"
++    const val SILENCED_BANNERS = "silenced_banners"
+     const val BRIDGE_ALL_APPS_ENABLED = "bridge_all_apps_enabled"
+     const val AUTO_ADD_NEW_APPS = "auto_add_new_apps"
+ 
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/IslandUpdateResolver.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/IslandUpdateResolver.kt
+index 30dea56..01a79cc 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/IslandUpdateResolver.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/IslandUpdateResolver.kt
+@@ -176,8 +176,9 @@ object PermanentIslandVisibilityPolicy {
+         // Locked with "Show on Lock Screen" on: HyperOS hides every other island at the cutout on
+         // the keyguard (they render as cards below the clock), so yielding would only leave the
+         // cutout empty. Unlocked, the yield stays — two pills would collide there (#335).
+-        keepOnKeyguard: Boolean = false
+-    ): Boolean = enabled &&
++        keepOnKeyguard: Boolean = false,
++        ownUiVisible: Boolean = false
++    ): Boolean = enabled && !ownUiVisible &&
+             (keepOnKeyguard || (realNotificationCount == 0 && !hasNativeIsland)) &&
+             !(hideInLandscape && isLandscape)
+ }
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/ListenerWatchdog.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/ListenerWatchdog.kt
+index 658b1d8..454b9d5 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/ListenerWatchdog.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/ListenerWatchdog.kt
+@@ -60,8 +60,9 @@ object ListenerWatchdog {
+     }
+ 
+     /**
+-     * Cheap foreground check: access is granted but nothing is bound, typically after the
+-     * process was killed and restarted. One quiet rebind request, no cycle, no notification.
++     * Foreground check: access is granted but nothing is bound, typically after the process was
++     * killed and restarted. HyperOS ignores a lone rebind request once the app was swiped away
++     * from Recents, so this runs the full manual cycle, which ends by toggling the component.
+      */
+     fun ensureBound(context: Context) {
+         if (cycleActive) return
+@@ -71,8 +72,7 @@ object ListenerWatchdog {
+             )
+         ) return
+         Log.i(TAG, "Listener access granted but not bound; requesting re-bind")
+-        DiagnosticsStore.record(CLASSIFICATION, "rebind-requested", reason = "foreground")
+-        NotificationListenerBinding.requestRebind(context)
++        startCycle(context.applicationContext, ListenerReconnectPolicy.manualAttempts, "foreground")
+     }
+ 
+     private fun startCycle(app: Context, attempts: List<Attempt>, source: String) {
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/NotificationReaderService.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/NotificationReaderService.kt
+index 1e3651e..471e496 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/NotificationReaderService.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/NotificationReaderService.kt
+@@ -43,6 +43,7 @@ import com.d4viddf.hyperbridge.models.NotificationType
+ import com.d4viddf.hyperbridge.models.WidgetConfig
+ import com.d4viddf.hyperbridge.models.WidgetRenderMode
+ import com.d4viddf.hyperbridge.models.translator.EngineMode
++import com.d4viddf.hyperbridge.service.floating.DuplicateBannerSilencer
+ import com.d4viddf.hyperbridge.service.call.CallActionSignal
+ import com.d4viddf.hyperbridge.service.call.CallFollowUpPolicy
+ import com.d4viddf.hyperbridge.service.call.CallNotificationClassifier
+@@ -182,6 +183,8 @@ class NotificationReaderService : NotificationListenerService() {
+     private val mediaProgressJobs = ConcurrentHashMap<String, Job>()
+     private val lastMediaPositions = ConcurrentHashMap<String, Pair<Long, Long>>()
+     private lateinit var permanentIslandManager: PermanentIslandManager
++    private lateinit var duplicateBanners: DuplicateBannerSilencer
++    private var restoreBannersJob: Job? = null
+     @Volatile private var vpnIslandActive = false
+     private lateinit var vpnIslandController: VpnIslandController
+     @Volatile private var chargingIslandActive = false
+@@ -425,7 +428,8 @@ class NotificationReaderService : NotificationListenerService() {
+             WidgetManager.init(this)
+         }
+ 
+-        permanentIslandManager = PermanentIslandManager(this, serviceScope, preferences)
++        duplicateBanners = DuplicateBannerSilencer(this, preferences)
++        permanentIslandManager = PermanentIslandManager(this, serviceScope, preferences, themeRepository)
+         vpnIslandController = VpnIslandController(
+             this,
+             serviceScope,
+@@ -2308,6 +2312,7 @@ class NotificationReaderService : NotificationListenerService() {
+                     IslandTimeoutPolicy.durationMillis(finalConfig.timeout)?.plus(3_000L)
+                 } else null
+             )
++            duplicateBanners.silence(sbn, type, islandExpands = finalConfig.isFloat == true)
+ 
+             expiredIslands.acceptNewGeneration(
+                 sbn.key,
+@@ -2699,7 +2704,6 @@ class NotificationReaderService : NotificationListenerService() {
+ 
+         val picsKeys = data.resources.getBundle("miui.focus.pics")?.keySet()?.joinToString(", ") ?: "none"
+         Log.i(TAG, " [POSTING ISLAND] id=$bridgeId, pkg=${sbn.packageName}, shouldAlertOnce=$shouldAlertOnce")
+-        Log.i(TAG, " [POSTING ISLAND] miui.focus.param:\n${data.jsonParam}")
+         Log.i(TAG, " [POSTING ISLAND] miui.focus.pics: [$picsKeys]")
+ 
+         if (!shouldAlertOnce) {
+@@ -2929,6 +2933,8 @@ class NotificationReaderService : NotificationListenerService() {
+         if (::vpnIslandController.isInitialized) vpnIslandController.onListenerConnected()
+         if (::debuggingIslandController.isInitialized) debuggingIslandController.onListenerConnected()
+         syncNotifications(refresh = true)
++        restoreBannersJob?.cancel()
++        restoreBannersJob = serviceScope.launch { duplicateBanners.restoreReleasedChannels() }
+         syncJob?.cancel()
+         syncJob = serviceScope.launch {
+             while (true) {
+@@ -2947,6 +2953,7 @@ class NotificationReaderService : NotificationListenerService() {
+     override fun onListenerDisconnected() {
+         super.onListenerDisconnected()
+         Log.i(TAG, "HyperBridge Service Disconnected")
++        restoreBannersJob?.cancel()
+         isConnected = false
+         DiagnosticsStore.setServiceConnected(false)
+         // The service scope dies with onDestroy; the watchdog retries from the process (#330).
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/PermanentIslandManager.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/PermanentIslandManager.kt
+index 2e9917a..3a32b04 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/PermanentIslandManager.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/PermanentIslandManager.kt
+@@ -16,14 +16,20 @@ import com.d4viddf.hyperbridge.data.AppPreferences
+ import com.d4viddf.hyperbridge.integration.xiaomi.HyperIslandProtocolOptions
+ import com.d4viddf.hyperbridge.integration.xiaomi.KEYGUARD_ISLAND_PROPERTY
+ import com.d4viddf.hyperbridge.integration.xiaomi.buildJsonParam
++import com.d4viddf.hyperbridge.data.theme.ThemeRepository
+ import com.d4viddf.hyperbridge.models.HyperIslandData
++import com.d4viddf.hyperbridge.models.theme.ResourceType
++import com.d4viddf.hyperbridge.models.theme.ThemeResource
+ import com.d4viddf.hyperbridge.util.ShizukuManager
+ import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
++import io.github.d4viddf.hyperisland_kit.HyperPicture
+ import io.github.d4viddf.hyperisland_kit.models.ImageTextInfoLeft
++import io.github.d4viddf.hyperisland_kit.models.PicInfo
+ import io.github.d4viddf.hyperisland_kit.models.TextInfo
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.launch
+ import kotlin.time.Duration.Companion.milliseconds
+@@ -32,7 +38,8 @@ import kotlin.time.Duration.Companion.milliseconds
+ class PermanentIslandManager(
+     private val context: Context,
+     private val scope: CoroutineScope,
+-    private val preferences: AppPreferences
++    private val preferences: AppPreferences,
++    private val themeRepository: ThemeRepository
+ ) {
+     private val TAG = "HyperBridgeDebug"
+ 
+@@ -42,6 +49,14 @@ class PermanentIslandManager(
+         // island. Delaying the post lets HyperOS finish tearing that island down,
+         // otherwise it can swallow the re-post and leave 9999 posted but hidden.
+         private const val DISPATCH_DELAY_MS = 700L
++
++        /**
++         * True while MainActivity is on screen. If an app goes to Recents while it owns an island,
++         * HyperOS 4 leaves an invisible touchable window (a SurfaceControlViewHost) where its
++         * Recents card was, until that island is removed. The pill lives for 24 h, so that part of
++         * the screen stayed dead (#450, #507). Not owning a pill while our UI is up avoids it.
++         */
++        val ownUiVisible = MutableStateFlow(false)
+     }
+ 
+     private var isPermanentIslandEnabled = false
+@@ -111,6 +126,16 @@ class PermanentIslandManager(
+             addAction(Intent.ACTION_SCREEN_ON)
+             addAction(Intent.ACTION_USER_PRESENT)
+         })
++        scope.launch {
++            themeRepository.activeTheme.collectLatest {
++                synchronized(this@PermanentIslandManager) { if (isPosted) dispatchPermanentIsland() }
++            }
++        }
++        scope.launch {
++            ownUiVisible.collectLatest {
++                synchronized(this@PermanentIslandManager) { updateStateLocked() }
++            }
++        }
+         scope.launch {
+             preferences.isPermanentIslandEnabledFlow.collectLatest { enabled ->
+                 synchronized(this@PermanentIslandManager) {
+@@ -197,7 +222,8 @@ class PermanentIslandManager(
+             hasNativeIsland = hasNativeIsland,
+             hideInLandscape = isHideInLandscapeEnabled,
+             isLandscape = isLandscape,
+-            keepOnKeyguard = showOnLockscreen && isKeyguardLocked
++            keepOnKeyguard = showOnLockscreen && isKeyguardLocked,
++            ownUiVisible = ownUiVisible.value
+         )
+     }
+ 
+@@ -282,7 +308,7 @@ class PermanentIslandManager(
+             // Use width spaces to change width
+             val emptyString = "\u00A0".repeat(currentWidth)
+             builder.setBigIslandInfo(
+-                left = ImageTextInfoLeft(1, null, TextInfo(emptyString, emptyString)),
++                left = ImageTextInfoLeft(1, builder.addThemeIcon("island_pill"), TextInfo(emptyString, emptyString)),
+                 right = null
+             )
+             builder.setSmallIsland("")
+@@ -314,6 +340,13 @@ class PermanentIslandManager(
+         }
+     }
+ 
++    /** Optional artwork: a theme decorates the empty pill by shipping icons/<key>.png. */
++    private fun HyperIslandNotification.addThemeIcon(key: String): PicInfo? {
++        val bitmap = themeRepository.getResourceBitmap(ThemeResource(ResourceType.LOCAL_FILE, "icons/$key.png")) ?: return null
++        addPicture(HyperPicture(key, bitmap))
++        return PicInfo(1, key)
++    }
++
+     private fun removePermanentIsland() {
+         isPosted = false
+         addOnScreenOn = false
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerSilencer.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerSilencer.kt
+new file mode 100644
+index 0000000..e611d21
+--- /dev/null
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerSilencer.kt
+@@ -0,0 +1,94 @@
++package com.d4viddf.hyperbridge.service.floating
++
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.os.Process
++import android.os.UserHandle
++import android.service.notification.NotificationListenerService
++import android.service.notification.StatusBarNotification
++import android.util.Log
++import com.d4viddf.hyperbridge.data.AppPreferences
++import com.d4viddf.hyperbridge.models.NotificationType
++import kotlinx.coroutines.flow.combine
++
++object DuplicateBannerPolicy {
++    /** Calls keep their banner: missing one costs more than seeing it twice. */
++    fun shouldSilence(type: NotificationType, importance: Int, islandExpands: Boolean): Boolean =
++        islandExpands && type != NotificationType.CALL && importance > NotificationManager.IMPORTANCE_DEFAULT
++
++    fun entry(packageName: String, channelId: String) = "$packageName|$channelId"
++
++    /** Channels to hand back: the option is off, or their app is no longer bridged. */
++    fun toRestore(silenced: Set<String>, allowedPackages: Set<String>, enabled: Boolean): Set<String> =
++        if (enabled) silenced.filterTo(mutableSetOf()) { it.substringBefore('|') !in allowedPackages } else silenced
++}
++
++/**
++ * A bridged app still pops its own banner next to the expanded island. Lowering the channel it
++ * posted on from HIGH to DEFAULT drops that banner and keeps the sound and the shade entry.
++ *
++ * Android only lets a listener do this when its app has a CompanionDeviceManager association
++ * (`adb shell cmd companiondevice associate 0 <package> 02:00:00:00:00:00`).
++ * Without one the call throws and the app's banner simply stays.
++ */
++class DuplicateBannerSilencer(
++    private val service: NotificationListenerService,
++    private val preferences: AppPreferences
++) {
++    suspend fun silence(sbn: StatusBarNotification, type: NotificationType, islandExpands: Boolean) {
++        if (!preferences.hideDuplicateBannersSync() || sbn.user != Process.myUserHandle()) return
++        try {
++            val ranking = NotificationListenerService.Ranking()
++            if (service.currentRanking?.getRanking(sbn.key, ranking) != true) return
++            val channel = ranking.channel ?: return
++            if (!DuplicateBannerPolicy.shouldSilence(type, channel.importance, islandExpands)) return
++            // Recorded first, so a crash in between can never leave a channel lowered and forgotten.
++            val entry = DuplicateBannerPolicy.entry(sbn.packageName, channel.id)
++            preferences.setBannerSilenced(entry, true)
++            if (!setImportance(sbn.packageName, sbn.user, channel, NotificationManager.IMPORTANCE_DEFAULT)) {
++                preferences.setBannerSilenced(entry, false)
++            }
++        } catch (e: SecurityException) {
++            Log.w(TAG, "Listener not allowed to read the ranking: ${e.message}")
++        }
++    }
++
++    /** Only call while the listener is connected. Never returns. */
++    suspend fun restoreReleasedChannels() {
++        combine(
++            preferences.silencedBannersFlow,
++            preferences.allowedPackagesFlow,
++            preferences.hideDuplicateBannersFlow,
++            DuplicateBannerPolicy::toRestore
++        ).collect { entries ->
++            entries.forEach { entry ->
++                val packageName = entry.substringBefore('|')
++                val user = Process.myUserHandle()
++                val channel = try {
++                    service.getNotificationChannels(packageName, user)?.find { it.id == entry.substringAfter('|') }
++                } catch (e: SecurityException) {
++                    Log.w(TAG, "Cannot restore banners of $packageName: ${e.message}")
++                    return@forEach
++                }
++                if (channel == null || setImportance(packageName, user, channel, NotificationManager.IMPORTANCE_HIGH)) {
++                    preferences.setBannerSilenced(entry, false)
++                }
++            }
++        }
++    }
++
++    private fun setImportance(packageName: String, user: UserHandle, channel: NotificationChannel, importance: Int): Boolean =
++        try {
++            channel.importance = importance
++            service.updateNotificationChannel(packageName, user, channel)
++            Log.i(TAG, "Banner importance of $packageName set to $importance")
++            true
++        } catch (e: SecurityException) {
++            Log.w(TAG, "No companion association, banner of $packageName unchanged: ${e.message}")
++            false
++        }
++
++    private companion object {
++        const val TAG = "HyperBridgeDebug"
++    }
++}
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/BaseTranslator.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/BaseTranslator.kt
+index 0d5fb3c..4d16841 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/BaseTranslator.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/BaseTranslator.kt
+@@ -1,5 +1,9 @@
+ package com.d4viddf.hyperbridge.service.translators
+ 
++import com.d4viddf.hyperbridge.R
++import com.d4viddf.hyperbridge.models.HyperIslandData
++import android.widget.RemoteViews
++import android.view.View
+ import android.app.Notification
+ import android.app.PendingIntent
+ import com.d4viddf.hyperbridge.service.smartactions.SmartActionIntents
+@@ -46,6 +50,7 @@ import com.d4viddf.hyperbridge.service.visual.PixelBounds
+ import com.d4viddf.hyperbridge.service.visual.ResolvedNotificationVisual
+ import com.d4viddf.hyperbridge.ui.screens.theme.getShapeFromId
+ import io.github.d4viddf.hyperisland_kit.HyperAction
++import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
+ import io.github.d4viddf.hyperisland_kit.HyperPicture
+ import java.util.concurrent.ConcurrentHashMap
+ import kotlin.math.abs
+@@ -84,6 +89,44 @@ abstract class BaseTranslator(
+         return repository.getResourceBitmap(resource)
+     }
+ 
++    /**
++     * Finishes a message island. A theme that ships icons/island_bg.png gets its own expanded view
++     * with that artwork behind it (HyperOS 4 ignores the toolkit's setBackground inside the
++     * island); any other theme keeps the standard template.
++     */
++    protected fun HyperIslandNotification.buildMessageIsland(
++        theme: HyperTheme?,
++        picture: HyperPicture,
++        title: String,
++        content: String,
++        actions: List<HyperAction>
++    ): HyperIslandData {
++        val artwork = getThemeBitmap(theme, "island_bg")
++            ?: return HyperIslandData(buildResourceBundle(), buildJsonParam())
++        val textColor = (theme?.global?.textColor ?: "#FFFFFF").toSafeColorHex("#FFFFFF").toColorInt()
++        val view = RemoteViews(context.packageName, R.layout.layout_island_themed_message).apply {
++            // Without buttons the island is about half as tall; keep the top, where the art starts.
++            val height = if (actions.isEmpty()) (artwork.height * 0.62f).toInt() else artwork.height
++            setImageViewBitmap(R.id.themed_background, Bitmap.createBitmap(artwork, 0, 0, artwork.width, height))
++            setImageViewIcon(R.id.themed_picture, picture.icon)
++            setTextViewText(R.id.themed_title, title)
++            setTextViewText(R.id.themed_text, content)
++            setTextColor(R.id.themed_title, textColor)
++            setTextColor(R.id.themed_text, textColor)
++            setViewVisibility(R.id.themed_actions, if (actions.isEmpty()) View.GONE else View.VISIBLE)
++            actions.take(3).forEach { action ->
++                addView(R.id.themed_actions, RemoteViews(context.packageName, R.layout.layout_island_themed_action).apply {
++                    setTextViewText(R.id.themed_action, action.title)
++                    setTextColor(R.id.themed_action, textColor)
++                    action.pendingIntent?.let { setOnClickPendingIntent(R.id.themed_action, it) }
++                })
++            }
++        }
++        setCustomRemoteView(view)
++        setCustomIslandExpandRemoteView(view)
++        return HyperIslandData(buildCustomExtras(), buildJsonParam())
++    }
++
+     protected fun resolveColor(theme: HyperTheme?, pkg: String?, defaultHex: String): String {
+         if (theme == null) return defaultHex
+ 
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/MessageTranslator.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/MessageTranslator.kt
+index 38176f4..79a1e07 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/MessageTranslator.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/MessageTranslator.kt
+@@ -55,7 +55,8 @@ class MessageTranslator(
+         if (!isUpdate) builder.setReopen(true)
+ 
+         val hiddenKey = "hidden_pixel"
+-        builder.addPicture(resolveIcon(sbn, picKey))
++        val picture = resolveIcon(sbn, picKey)
++        builder.addPicture(picture)
+         builder.addPicture(getTransparentPicture(hiddenKey))
+ 
+         val bridgeActions = extractBridgeActions(
+@@ -121,6 +122,6 @@ class MessageTranslator(
+         }
+ 
+ 
+-        return HyperIslandData(builder.buildResourceBundle(), builder.buildJsonParam())
++        return builder.buildMessageIsland(theme, picture, title, displayContent, bridgeActions.map { it.action })
+     }
+ }
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/StandardTranslator.kt b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/StandardTranslator.kt
+index ddbf9bd..5868427 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/service/translators/StandardTranslator.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/service/translators/StandardTranslator.kt
+@@ -55,7 +55,8 @@ class StandardTranslator(
+         builder.setIslandFirstFloat(config.isFloat ?: false)
+ 
+         val hiddenKey = "hidden_pixel"
+-        builder.addPicture(resolveIcon(sbn, picKey))
++        val picture = resolveIcon(sbn, picKey)
++        builder.addPicture(picture)
+         builder.addPicture(getTransparentPicture(hiddenKey))
+ 
+         val bridgeActions = extractBridgeActions(
+@@ -121,6 +122,6 @@ class StandardTranslator(
+         }
+ 
+ 
+-        return HyperIslandData(builder.buildResourceBundle(), builder.buildJsonParam())
++        return builder.buildMessageIsland(theme, picture, title, displayContent, bridgeActions.map { it.action })
+     }
+ }
+\ No newline at end of file
+diff --git a/app/src/main/java/com/d4viddf/hyperbridge/ui/screens/settings/FloatingNotificationSetupScreen.kt b/app/src/main/java/com/d4viddf/hyperbridge/ui/screens/settings/FloatingNotificationSetupScreen.kt
+index 42898b5..51389fb 100644
+--- a/app/src/main/java/com/d4viddf/hyperbridge/ui/screens/settings/FloatingNotificationSetupScreen.kt
++++ b/app/src/main/java/com/d4viddf/hyperbridge/ui/screens/settings/FloatingNotificationSetupScreen.kt
+@@ -125,6 +125,7 @@ fun FloatingNotificationSetupScreen(onBack: () -> Unit) {
+     val preferences = remember { AppPreferences(context.applicationContext) }
+     val selectedPackages by preferences.allowedPackagesFlow.collectAsState(initial = emptySet())
+     val confirmedPackages by preferences.floatingSetupConfirmedPackagesFlow.collectAsState(initial = emptySet())
++    val hideDuplicates by preferences.hideDuplicateBannersFlow.collectAsState(initial = true)
+     val scope = rememberCoroutineScope()
+     val requiresManualSetup = remember { DeviceUtils.isXiaomi && DeviceUtils.isCompatibleOS() }
+ 
+@@ -165,7 +166,9 @@ fun FloatingNotificationSetupScreen(onBack: () -> Unit) {
+         },
+         onConfirmedChange = { packageName, confirmed ->
+             scope.launch { preferences.setFloatingSetupConfirmed(packageName, confirmed) }
+-        }
++        },
++        hideDuplicates = hideDuplicates,
++        onHideDuplicatesChange = { enabled -> scope.launch { preferences.setHideDuplicateBanners(enabled) } }
+     )
+ }
+ 
+@@ -176,7 +179,9 @@ fun FloatingNotificationSetupContent(
+     requiresManualSetup: Boolean,
+     onBack: () -> Unit,
+     onOpenSettings: (packageName: String) -> Unit,
+-    onConfirmedChange: (packageName: String, confirmed: Boolean) -> Unit
++    onConfirmedChange: (packageName: String, confirmed: Boolean) -> Unit,
++    hideDuplicates: Boolean = true,
++    onHideDuplicatesChange: (Boolean) -> Unit = {}
+ ) {
+     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+ 
+@@ -346,6 +351,25 @@ fun FloatingNotificationSetupContent(
+                                 }
+                             }
+ 
++                            Row(
++                                modifier = Modifier.fillMaxWidth(),
++                                verticalAlignment = Alignment.CenterVertically,
++                                horizontalArrangement = Arrangement.spacedBy(12.dp)
++                            ) {
++                                Column(modifier = Modifier.weight(1f)) {
++                                    Text(
++                                        text = stringResource(R.string.floating_auto_hide_title),
++                                        style = MaterialTheme.typography.titleSmall
++                                    )
++                                    Text(
++                                        text = stringResource(R.string.floating_auto_hide_desc),
++                                        style = MaterialTheme.typography.bodySmall,
++                                        color = MaterialTheme.colorScheme.onSurfaceVariant
++                                    )
++                                }
++                                Switch(checked = hideDuplicates, onCheckedChange = onHideDuplicatesChange)
++                            }
++
+                             // Collapsible Information & Alternatives
+                             Surface(
+                                 shape = RoundedCornerShape(14.dp),
+diff --git a/app/src/main/res/drawable/island_glass_button.xml b/app/src/main/res/drawable/island_glass_button.xml
+new file mode 100644
+index 0000000..4e9b69e
+--- /dev/null
++++ b/app/src/main/res/drawable/island_glass_button.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="20dp" />
++    <gradient android:angle="270" android:startColor="#3DFFFFFF" android:endColor="#1AFFFFFF" />
++    <stroke android:width="1dp" android:color="#40FFFFFF" />
++</shape>
+diff --git a/app/src/main/res/layout/layout_island_themed_action.xml b/app/src/main/res/layout/layout_island_themed_action.xml
+new file mode 100644
+index 0000000..39bec43
+--- /dev/null
++++ b/app/src/main/res/layout/layout_island_themed_action.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/themed_action"
++    android:layout_width="0dp"
++    android:layout_height="40dp"
++    android:layout_marginHorizontal="4dp"
++    android:layout_weight="1"
++    android:background="@drawable/island_glass_button"
++    android:ellipsize="end"
++    android:gravity="center"
++    android:maxLines="1"
++    android:paddingHorizontal="8dp"
++    android:textSize="14sp"
++    android:textStyle="bold" />
+diff --git a/app/src/main/res/layout/layout_island_themed_message.xml b/app/src/main/res/layout/layout_island_themed_message.xml
+new file mode 100644
+index 0000000..c5d2fdf
+--- /dev/null
++++ b/app/src/main/res/layout/layout_island_themed_message.xml
+@@ -0,0 +1,75 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Expanded message island for themes that ship icons/island_bg.png. -->
++<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <ImageView
++        android:id="@+id/themed_background"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_alignTop="@id/themed_content"
++        android:layout_alignBottom="@id/themed_content"
++        android:importantForAccessibility="no"
++        android:scaleType="centerCrop" />
++
++    <LinearLayout
++        android:id="@+id/themed_content"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="16dp">
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center_vertical"
++            android:minHeight="50dp"
++            android:orientation="horizontal">
++
++            <ImageView
++                android:id="@+id/themed_picture"
++                android:layout_width="48dp"
++                android:layout_height="48dp"
++                android:importantForAccessibility="no" />
++
++            <LinearLayout
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="14dp"
++                android:layout_marginEnd="40dp"
++                android:layout_weight="1"
++                android:orientation="vertical">
++
++                <TextView
++                    android:id="@+id/themed_title"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="end"
++                    android:maxLines="1"
++                    android:shadowColor="#FF000000"
++                    android:shadowRadius="6"
++                    android:textSize="17sp"
++                    android:textStyle="bold" />
++
++                <TextView
++                    android:id="@+id/themed_text"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:alpha="0.8"
++                    android:ellipsize="end"
++                    android:maxLines="2"
++                    android:shadowColor="#FF000000"
++                    android:shadowRadius="6"
++                    android:textSize="14sp" />
++            </LinearLayout>
++        </LinearLayout>
++
++        <LinearLayout
++            android:id="@+id/themed_actions"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:orientation="horizontal" />
++    </LinearLayout>
++</RelativeLayout>
+diff --git a/app/src/main/res/values-es-rEM/strings.xml b/app/src/main/res/values-es-rEM/strings.xml
+index 6f07068..656f96a 100644
+--- a/app/src/main/res/values-es-rEM/strings.xml
++++ b/app/src/main/res/values-es-rEM/strings.xml
+@@ -455,6 +455,8 @@
+ 
+     <!-- Floating Notification Setup -->
+     <string name="floating_setup_title">Configuración de notificaciones flotantes</string>
++    <string name="floating_auto_hide_title">Quitar avisos dobles automáticamente</string>
++    <string name="floating_auto_hide_desc">La primera vez que una app sale en la Isla, se apaga su propio cuadro flotante. El sonido, el panel y las llamadas siguen igual. Necesita un permiso que se da una sola vez desde una computadora.</string>
+     <string name="floating_setup_settings_subtitle">Evita banners flotantes duplicados en apps seleccionadas</string>
+     <string name="floating_setup_intro">HyperBridge muestra las notificaciones seleccionadas en la Isla. La app de origen sigue gestionando el sonido, vibración y su entrada en el panel.</string>
+     <string name="floating_setup_limitation">Para evitar banners flotantes duplicados, abre los ajustes de notificaciones del sistema de cada app, desactiva sus notificaciones emergentes y confírmalo abajo.</string>
+diff --git a/app/src/main/res/values-es-rES/strings.xml b/app/src/main/res/values-es-rES/strings.xml
+index 48ba231..683def8 100644
+--- a/app/src/main/res/values-es-rES/strings.xml
++++ b/app/src/main/res/values-es-rES/strings.xml
+@@ -807,6 +807,8 @@
+     <string name="settings_not_available">No se encontró una pantalla de ajustes compatible</string>
+     <string name="floating_setup_onboarding_title">Evitar banners flotantes duplicados</string>
+     <string name="floating_setup_onboarding_desc">Tras seleccionar las apps, HyperBridge puede llevarte directamente a los ajustes de notificaciones de cada app. Este paso opcional no requiere root, Shizuku ni ADB.</string>
++    <string name="floating_auto_hide_title">Quitar avisos dobles automáticamente</string>
++    <string name="floating_auto_hide_desc">La primera vez que una app sale en la Isla, se apaga su propio cuadro flotante. El sonido, el panel y las llamadas siguen igual. Necesita un permiso que se da una sola vez desde una ordenador.</string>
+     <string name="floating_setup_settings_subtitle">Evita banners nativos duplicados para las apps seleccionadas</string>
+ 
+     <!-- Diagnostics -->
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index c359c9b..6eeda4c 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -905,6 +905,8 @@
+     <string name="charging_island_expanded_progress_desc">Show a battery progress bar when the charging island is expanded.</string>
+ 
+     <string name="floating_setup_title">Floating notification setup</string>
++    <string name="floating_auto_hide_title">Hide duplicate banners automatically</string>
++    <string name="floating_auto_hide_desc">The first time an app shows up on the Island, its own floating banner is turned off. Sound, shade and calls stay the same. Needs a one-time permission granted from a computer.</string>
+     <string name="floating_setup_settings_subtitle">Avoid duplicate native banners for selected apps</string>
+     <string name="floating_setup_intro">HyperBridge displays selected incoming notifications in the Island. The source app still owns sound, vibration, and its notification-center entry.</string>
+     <string name="floating_setup_limitation">To prevent duplicate heads-up popups, open each app’s system notification settings, disable its native floating notification, and confirm it below.</string>
+diff --git a/app/src/test/java/com/d4viddf/hyperbridge/service/IslandUpdateResolverTest.kt b/app/src/test/java/com/d4viddf/hyperbridge/service/IslandUpdateResolverTest.kt
+index 1ac56b6..3ae9958 100644
+--- a/app/src/test/java/com/d4viddf/hyperbridge/service/IslandUpdateResolverTest.kt
++++ b/app/src/test/java/com/d4viddf/hyperbridge/service/IslandUpdateResolverTest.kt
+@@ -317,6 +317,13 @@ class IslandUpdateResolverTest {
+         assertFalse(PermanentIslandVisibilityPolicy.desiredActive(false, 0, false, false, false))
+     }
+ 
++    @Test
++    fun permanentIslandIsNeverOwnedWhileOurOwnUiIsVisible() {
++        // HyperOS 4 leaves an invisible touchable window behind if our app goes to Recents with one.
++        assertFalse(PermanentIslandVisibilityPolicy.desiredActive(true, 0, false, false, false, ownUiVisible = true))
++        assertFalse(PermanentIslandVisibilityPolicy.desiredActive(true, 0, false, false, false, keepOnKeyguard = true, ownUiVisible = true))
++    }
++
+     @Test
+     fun permanentIslandHoldsTheCutoutOnTheKeyguardWhileOtherIslandsRun() {
+         // HyperOS hides other islands at the cutout on the keyguard, so yielding leaves it empty.
+diff --git a/app/src/test/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerPolicyTest.kt b/app/src/test/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerPolicyTest.kt
+new file mode 100644
+index 0000000..027f4d3
+--- /dev/null
++++ b/app/src/test/java/com/d4viddf/hyperbridge/service/floating/DuplicateBannerPolicyTest.kt
+@@ -0,0 +1,27 @@
++package com.d4viddf.hyperbridge.service.floating
++
++import android.app.NotificationManager.IMPORTANCE_DEFAULT
++import android.app.NotificationManager.IMPORTANCE_HIGH
++import com.d4viddf.hyperbridge.models.NotificationType
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class DuplicateBannerPolicyTest {
++    @Test
++    fun silencesOnlyBannersThatDuplicateAnExpandedIsland() {
++        assertTrue(DuplicateBannerPolicy.shouldSilence(NotificationType.MESSAGE, IMPORTANCE_HIGH, islandExpands = true))
++        assertFalse(DuplicateBannerPolicy.shouldSilence(NotificationType.MESSAGE, IMPORTANCE_DEFAULT, islandExpands = true))
++        assertFalse(DuplicateBannerPolicy.shouldSilence(NotificationType.MESSAGE, IMPORTANCE_HIGH, islandExpands = false))
++        assertFalse(DuplicateBannerPolicy.shouldSilence(NotificationType.CALL, IMPORTANCE_HIGH, islandExpands = true))
++    }
++
++    @Test
++    fun handsChannelsBackWhenTheAppIsRemovedOrTheOptionIsOff() {
++        val silenced = setOf("com.a|chats", "com.b|dm")
++        assertEquals(emptySet<String>(), DuplicateBannerPolicy.toRestore(silenced, setOf("com.a", "com.b"), enabled = true))
++        assertEquals(setOf("com.b|dm"), DuplicateBannerPolicy.toRestore(silenced, setOf("com.a"), enabled = true))
++        assertEquals(silenced, DuplicateBannerPolicy.toRestore(silenced, setOf("com.a", "com.b"), enabled = false))
++    }
++}

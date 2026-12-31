@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="mx.jozet.telarana"
+    android:versionCode="39"
+    android:versionName="6.23">
+
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35" />
+
+    <!-- Para que HyperOS muestre "Accesos directos en la pantalla de inicio" en los permisos de la app. No usa internet. -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+
+    <!-- El reloj del inicio cambia justo al minuto. No despierta el teléfono. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Para saber si se abrió con la huella; no lee la huella. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Para abrir el tema cuando vas al inicio, aunque la app esté en segundo plano. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".Fijo"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app"
+        android:theme="@style/Tema">
+        <activity
+            android:name=".Principal"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Paquete de iconos: asi lo encuentran Lawnchair y otras apps de inicio. -->
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <action android:name="org.adw.launcher.icons.ACTION_PICK_ICON" />
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".Reloj"
+            android:exported="false"
+            android:label="@string/reloj">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_reloj" />
+        </receiver>
+        <receiver
+            android:name=".Vacio"
+            android:exported="false"
+            android:label="@string/pagina">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_vacio" />
+        </receiver>
+        <receiver
+            android:name=".Cuadro"
+            android:exported="false"
+            android:label="@string/cuadro">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_cuadro" />
+        </receiver>
+        <activity
+            android:name=".FondoInicio"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="mx.jozet.telarana.fondo" />
+        <receiver
+            android:name=".Cuadro$C42"
+            android:exported="false"
+            android:label="Cuadro ancho">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_c42" />
+        </receiver>
+        <receiver
+            android:name=".Cuadro$C23"
+            android:exported="false"
+            android:label="Cuadro alto">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_c23" />
+        </receiver>
+        <receiver
+            android:name=".Cuadro$C21"
+            android:exported="false"
+            android:label="Cuadro chico">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_c21" />
+        </receiver>
+        <receiver
+            android:name=".Cuadro$C41"
+            android:exported="false"
+            android:label="Cuadro tira">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_c41" />
+        </receiver>
+        <receiver
+            android:name=".Apps"
+            android:exported="false"
+            android:label="Cuatro apps">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_apps" />
+        </receiver>
+        <receiver
+            android:name=".Apps$Carpetas"
+            android:exported="false"
+            android:label="Carpetas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_carpetas" />
+        </receiver>
+        <activity
+            android:name=".Cajon$Pantalla"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="mx.jozet.telarana.cajon"
+            android:theme="@style/Cajon" />
+        <activity
+            android:name=".Carpeta"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="mx.jozet.telarana.carpeta"
+            android:theme="@style/Carpeta" />
+        <activity
+            android:name=".Elegir"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="mx.jozet.telarana.elegir" />
+        <service
+            android:name=".Fondo3D"
+            android:exported="true"
+            android:label="@string/fondo3d"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/fondo3d" />
+        </service>
+        <service
+            android:name=".FondoQuieto"
+            android:exported="true"
+            android:label="@string/quieto"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/fondoquieto" />
+        </service>
+    </application>
+</manifest>

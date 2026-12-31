@@ -1,0 +1,1 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:initialLayout="@layout/nada" android:previewImage="@drawable/vacio" android:targetCellWidth="4" android:targetCellHeight="6" android:minWidth="300dp" android:minHeight="500dp" android:updatePeriodMillis="0" android:widgetCategory="home_screen" />
